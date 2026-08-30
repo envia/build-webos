@@ -18,7 +18,7 @@
 
 check_sanity=true
 usage="$0 [--help|-h] [--version|-V] [--force|-f]"
-version="2.3.0"
+version="2.3.1"
 statusfile="/etc/webos.prerequisites"
 
 for i ; do
@@ -121,7 +121,6 @@ esac
 # locales, because utf8 is needed with newer bitbake which uses python3
 essential="\
     build-essential \
-    python3-distutils \
     chrpath \
     cpio \
     diffstat \
@@ -129,7 +128,6 @@ essential="\
     gawk \
     git \
     iputils-ping \
-    liblz4-tool \
     locales \
     python3 \
     wget \
@@ -155,8 +153,37 @@ extras="\
 
 apt-get update
 
+# Package names that differ between distro releases; pick the first one that the
+# archive actually offers.
+#   lz4:  'liblz4-tool' was only a transitional package and is gone from
+#         Debian 13 (trixie) and Ubuntu 24.04 onwards.
+#   distutils: removed from the Python stdlib in 3.12, so Debian 13 / Ubuntu
+#         24.04 no longer ship 'python3-distutils'; 'python3-setuptools'
+#         carries the replacement.
+# Note that 'apt-cache show' succeeds for a name that is merely referenced by
+# some other package's dependencies, so test for a downloadable candidate (a
+# 'Filename:' field) instead, and accept an already installed package too.
+function first_available()
+{
+    local pkg
+    for pkg in "$@" ; do
+        if apt-cache show "$pkg" 2>/dev/null | grep -q '^Filename:' \
+           || dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q '^install ok installed$' ; then
+            echo "$pkg"
+            return 0
+        fi
+    done
+    echo "WARNING: none of '$*' is available in the archive, skipping." 1>&2
+}
+
+variants="\
+    $(first_available lz4 liblz4-tool) \
+    $(first_available python3-distutils python3-setuptools) \
+"
+
 apt-get install --yes \
     ${essential} \
+    ${variants} \
     ${extras} \
     ${archivers} \
 
