@@ -83,4 +83,12 @@ webos_layers = [
 ('meta-webos-virtualization', 53, 'https://github.com/webosose/meta-webosose.git',          '', ''),
 
 ('meta-security',             76, 'https://git.yoctoproject.org/git/meta-security',         'branch=scarthgap,commit=bc865c5276c', ''),
+
+# Local overrides layer, maintained by hand rather than by mcf: an empty URL
+# and an empty submission keep mcf from cloning or updating it, and the
+# working-dir must be spelled out because mcf rejects an entry with neither.
+# It is tracked here, which .gitignore's /meta-* rule would otherwise prevent;
+# see the !/meta-envia exception there.  Priority 80 puts it above every layer
+# above, so its bbappends win.
+('meta-envia',                80, '',                                                       '', 'meta-envia'),
 ]

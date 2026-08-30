@@ -42,6 +42,9 @@ latest_project_baselines*txt
 /bitbake
 /oe-core
 /meta-*
+# ...except the hand-maintained local overrides layer, which mcf neither
+# clones nor updates (empty URL and submission in weboslayers.py).
+!/meta-envia
 
 # Local override file
 /webos-local.conf
