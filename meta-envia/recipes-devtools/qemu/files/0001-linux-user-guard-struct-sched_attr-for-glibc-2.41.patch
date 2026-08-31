@@ -1,0 +1,51 @@
+From: Hwang Joonhyung <envia@envia.pe.kr>
+Date: Sun, 31 Aug 2026 07:00:00 +0900
+Subject: [PATCH] linux-user: guard struct sched_attr against glibc >= 2.41
+
+glibc 2.41 added sched_setattr()/sched_getattr().  Its <bits/sched.h> now
+supplies struct sched_attr as well, either by including <linux/sched/types.h>
+or by defining the struct itself; both paths also define SCHED_ATTR_SIZE_VER0,
+so that macro is a reliable "the struct already exists" test.
+
+linux-user/syscall.c includes qemu/osdep.h, which reaches <sched.h> through
+glib-compat.h -> glib.h -> pthread.h, so on such a host qemu's own copy is a
+redefinition and the native build fails:
+
+  ../qemu-8.2.7/linux-user/syscall.c:365:8: error: redefinition of
+      'struct sched_attr'
+  /usr/include/linux/sched/types.h:98:8: note: originally defined here
+
+The two layouts are identical, so simply skip qemu's copy when glibc has
+already provided one.
+
+Only the native build is affected; target and nativesdk builds compile against
+the sysroot glibc (2.39), which does not define the struct.
+
+Upstream-Status: Pending
+
+Signed-off-by: Hwang Joonhyung <envia@envia.pe.kr>
+---
+ linux-user/syscall.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+--- a/linux-user/syscall.c
++++ b/linux-user/syscall.c
+@@ -361,7 +361,9 @@
+ #define __NR_sys_sched_setaffinity __NR_sched_setaffinity
+ _syscall3(int, sys_sched_setaffinity, pid_t, pid, unsigned int, len,
+           unsigned long *, user_mask_ptr);
+-/* sched_attr is not defined in glibc */
++/* sched_attr is not defined in glibc < 2.41; newer glibc supplies it,
++   along with SCHED_ATTR_SIZE_VER0, through <sched.h>.  */
++#ifndef SCHED_ATTR_SIZE_VER0
+ struct sched_attr {
+     uint32_t size;
+     uint32_t sched_policy;
+@@ -374,6 +376,7 @@
+     uint32_t sched_util_min;
+     uint32_t sched_util_max;
+ };
++#endif
+ #define __NR_sys_sched_getattr __NR_sched_getattr
+ _syscall4(int, sys_sched_getattr, pid_t, pid, struct sched_attr *, attr,
+           unsigned int, size, unsigned int, flags);
